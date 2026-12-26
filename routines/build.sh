@@ -30,7 +30,8 @@ java -cp "$classes:$classpath:$libs/kotlin-stdlib.jar" org.amnezia.vpn.TestKt
 "$tools/d8" --min-api 30 --lib "$android" --output "$work" \
     "$classes"/org/amnezia/vpn/RoutineActivity*.class
 mv "$work/classes.dex" "$work/app/classes$((${#dex[@]} + 1)).dex"
-apktool b "$work/app" -o "$work/mod.apk" --aapt "$tools/aapt2"
+cp "$tools/aapt2" "$work/aapt2"
+apktool b "$work/app" -o "$work/mod.apk" --aapt "$work/aapt2"
 "$tools/zipalign" -P 16 -f 4 "$work/mod.apk" "$out"
 "$tools/zipalign" -c -P 16 4 "$out"
 "$tools/aapt2" dump xmltree "$out" --file res/xml/vpn_shortcuts.xml > "$work/shortcuts"

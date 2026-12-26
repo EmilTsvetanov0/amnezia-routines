@@ -1,0 +1,94 @@
+name: Samsung Routines APK
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 6 * * *'
+
+permissions:
+  contents: write
+
+concurrency: samsung-routines-release
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check the latest stable Amnezia release
+        id: upstream
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          upstream=amnezia-vpn/amnezia-client
+          gh api "repos/$upstream/releases/latest" > release.json
+          version=$(jq -er '.tag_name' release.json)
+          [[ $version =~ ^[0-9]+(\.[0-9]+){3}$ ]]
+          tag="routines-$version"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "$tag already released"
+            exit 0
+          fi
+          file="AmneziaVPN_${version}_android11+_arm64-v8a.apk"
+          digest=$(jq -er --arg file "$file" '.assets[] | select(.name == $file) | .digest' release.json)
+          gh release download "$version" -R "$upstream" -p "$file" -O "$RUNNER_TEMP/upstream.apk"
+          echo "${digest#sha256:}  $RUNNER_TEMP/upstream.apk" | sha256sum -c -
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/checkout@v4
+        if: steps.upstream.outputs.version
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v4
+        if: steps.upstream.outputs.version
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build and test the three shortcuts
+        if: steps.upstream.outputs.version
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+          cd "$RUNNER_TEMP"
+          curl -fsSL --retry 3 https://github.com/iBotPeaches/Apktool/releases/download/v3.0.3/apktool_3.0.3.jar -o apktool.jar
+          curl -fsSL --retry 3 https://github.com/JetBrains/kotlin/releases/download/v2.1.0/kotlin-compiler-2.1.0.zip -o kotlin.zip
+          echo 'dbf930b076c6b9be08d57c449cacefc3bdd6b71ebd59b3066fc0e1f5b14f9423  apktool.jar' | sha256sum -c -
+          echo 'b6698d5728ad8f9edcdd01617d638073191d8a03139cc538a391b4e3759ad297  kotlin.zip' | sha256sum -c -
+          unzip -q kotlin.zip
+          export KOTLIN_HOME="$PWD/kotlinc" APKTOOL="$PWD/apktool.jar"
+          cd "$GITHUB_WORKSPACE"
+          routines/build.sh "$RUNNER_TEMP/upstream.apk" "$RUNNER_TEMP/unsigned.apk"
+
+      - name: Sign APK
+        if: steps.upstream.outputs.version
+        env:
+          KEYSTORE: ${{ secrets.ROUTINES_KEYSTORE }}
+          PASSWORD: ${{ secrets.ROUTINES_PASSWORD }}
+          VERSION: ${{ steps.upstream.outputs.version }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          key="$RUNNER_TEMP/routines.p12"
+          trap 'rm -f "$key"' EXIT
+          printf '%s' "$KEYSTORE" | base64 -d > "$key"
+          apk="Amnezia-Routines-$VERSION-arm64-v8a.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-key-alias routines --ks-pass env:PASSWORD \
+            --v4-signing-enabled false --out "$apk" "$RUNNER_TEMP/unsigned.apk"
+          "$tools/apksigner" verify --verbose --print-certs "$apk"
+          "$tools/zipalign" -c -P 16 4 "$apk"
+          sha256sum "$apk" > "$apk.sha256"
+
+      - name: Publish APK
+        if: steps.upstream.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.upstream.outputs.version }}
+        run: |
+          gh release create "routines-$VERSION" --target "$GITHUB_SHA" \
+            --title "Amnezia Routines $VERSION · ARM64" \
+            --notes "Неофициальная сборка для Samsung. [Установка и настройка](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/routines/README.md) · [Исходники Amnezia $VERSION](https://github.com/amnezia-vpn/amnezia-client/tree/$VERSION)" \
+            Amnezia-Routines-*.apk Amnezia-Routines-*.apk.sha256

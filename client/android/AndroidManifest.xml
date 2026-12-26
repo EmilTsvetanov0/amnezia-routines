@@ -65,10 +65,22 @@
             </intent-filter>
 
             <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/vpn_shortcuts" />
+
+            <meta-data
                 android:name="android.app.lib_name"
                 android:value="-- %%INSERT_APP_LIB_NAME%% --" />
 
         </activity>
+
+        <activity
+            android:name=".RoutineActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:process=":amneziaTileService"
+            android:taskAffinity=""
+            android:theme="@style/Translucent" />
 
         <activity
             android:name=".CameraActivity"

@@ -1,0 +1,5 @@
+<resources>
+    <string name="vpn_on">Включить VPN</string>
+    <string name="vpn_off">Выключить VPN</string>
+    <string name="vpn_toggle">Переключить VPN</string>
+</resources>

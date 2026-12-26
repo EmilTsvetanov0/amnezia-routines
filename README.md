@@ -1,3 +1,9 @@
+> **Samsung Routines · Неофициальный мод для Android ARM64**
+>
+> [Скачать APK](https://github.com/EmilTsvetanov0/amnezia-routines/releases/latest) · [Установка и настройка сценариев](routines/README.md) · [Сборка APK](.github/workflows/routines.yml)
+>
+> Скачивайте APK из Releases этого форка. Ниже приведена документация оригинальной AmneziaVPN.
+
 # Amnezia VPN
 
 ### _The best client for self-hosted VPN_

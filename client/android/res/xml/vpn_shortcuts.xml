@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="vpn_on" android:icon="@mipmap/icon"
+        android:shortcutShortLabel="@string/vpn_on">
+        <intent android:action="org.amnezia.vpn.routine.ON"
+            android:targetPackage="org.amnezia.vpn"
+            android:targetClass="org.amnezia.vpn.RoutineActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="vpn_off" android:icon="@mipmap/icon"
+        android:shortcutShortLabel="@string/vpn_off">
+        <intent android:action="org.amnezia.vpn.routine.OFF"
+            android:targetPackage="org.amnezia.vpn"
+            android:targetClass="org.amnezia.vpn.RoutineActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="vpn_toggle" android:icon="@mipmap/icon"
+        android:shortcutShortLabel="@string/vpn_toggle">
+        <intent android:action="org.amnezia.vpn.routine.TOGGLE"
+            android:targetPackage="org.amnezia.vpn"
+            android:targetClass="org.amnezia.vpn.RoutineActivity" />
+    </shortcut>
+</shortcuts>

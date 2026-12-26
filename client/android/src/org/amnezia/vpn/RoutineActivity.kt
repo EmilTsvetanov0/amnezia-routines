@@ -4,9 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
-import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import org.amnezia.vpn.protocol.ProtocolState
 import org.amnezia.vpn.protocol.ProtocolState.CONNECTED
 import org.amnezia.vpn.protocol.ProtocolState.DISCONNECTED
@@ -25,38 +24,28 @@ internal fun routineCommand(action: String?, state: ProtocolState): String? = wh
 }
 
 class RoutineActivity : Activity() {
-    private val scope = MainScope()
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        scope.launch {
-            try {
-                val state = VpnStateStore.getVpnState()
-                val proto = state.vpnProto ?: return@launch
-                val running = AmneziaVpnService.isRunning(this@RoutineActivity, proto.processName)
-                when (routineCommand(intent.action, if (running) state.protocolState else DISCONNECTED)) {
-                    ACTION_DISCONNECT -> sendBroadcast(Intent(ACTION_DISCONNECT).setPackage(packageName))
-                    ACTION_CONNECT -> if (state.serverName != null) {
-                        if (VpnService.prepare(this@RoutineActivity) == null) {
-                            startForegroundService(Intent(this@RoutineActivity, proto.serviceClass))
-                        } else {
-                            startActivity(Intent(this@RoutineActivity, VpnRequestActivity::class.java)
-                                .putExtra(EXTRA_PROTOCOL, proto))
-                        }
+        try {
+            val state = runBlocking { withTimeoutOrNull(1500) { VpnStateStore.getVpnState() } } ?: return
+            val proto = state.vpnProto ?: return
+            val running = AmneziaVpnService.isRunning(this, proto.processName)
+            when (routineCommand(intent.action, if (running) state.protocolState else DISCONNECTED)) {
+                ACTION_DISCONNECT -> sendBroadcast(Intent(ACTION_DISCONNECT).setPackage(packageName))
+                ACTION_CONNECT -> if (state.serverName != null) {
+                    if (VpnService.prepare(this) == null) {
+                        startForegroundService(Intent(this, proto.serviceClass))
+                    } else {
+                        startActivity(Intent(this, VpnRequestActivity::class.java).putExtra(EXTRA_PROTOCOL, proto))
                     }
                 }
-            } catch (e: IllegalStateException) {
-                android.util.Log.w("RoutineActivity", "VPN service start restricted", e)
-            } catch (e: SecurityException) {
-                android.util.Log.w("RoutineActivity", "VPN permission denied", e)
-            } finally {
-                finish()
             }
+        } catch (e: IllegalStateException) {
+            android.util.Log.w("RoutineActivity", "VPN service start restricted", e)
+        } catch (e: SecurityException) {
+            android.util.Log.w("RoutineActivity", "VPN permission denied", e)
+        } finally {
+            finish()
         }
-    }
-
-    override fun onDestroy() {
-        scope.cancel()
-        super.onDestroy()
     }
 }

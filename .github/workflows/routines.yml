@@ -10,6 +10,9 @@ permissions:
 
 concurrency: samsung-routines-release
 
+env:
+  MOD_REVISION: 2
+
 jobs:
   release:
     runs-on: ubuntu-24.04
@@ -25,7 +28,7 @@ jobs:
           gh api "repos/$upstream/releases/latest" > release.json
           version=$(jq -er '.tag_name' release.json)
           [[ $version =~ ^[0-9]+(\.[0-9]+){3}$ ]]
-          tag="routines-$version"
+          tag="routines-$version-r$MOD_REVISION"
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "$tag already released"
             exit 0
@@ -75,7 +78,7 @@ jobs:
           key="$RUNNER_TEMP/routines.p12"
           trap 'rm -f "$key"' EXIT
           printf '%s' "$KEYSTORE" | base64 -d > "$key"
-          apk="Amnezia-Routines-$VERSION-arm64-v8a.apk"
+          apk="Amnezia-Routines-$VERSION-r$MOD_REVISION-arm64-v8a.apk"
           "$tools/apksigner" sign --ks "$key" --ks-key-alias routines --ks-pass env:PASSWORD \
             --v4-signing-enabled false --out "$apk" "$RUNNER_TEMP/unsigned.apk"
           "$tools/apksigner" verify --verbose --print-certs "$apk"
@@ -88,7 +91,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.upstream.outputs.version }}
         run: |
-          gh release create "routines-$VERSION" --target "$GITHUB_SHA" \
-            --title "Amnezia Routines $VERSION · ARM64" \
-            --notes "Неофициальная сборка для Samsung. [Установка и настройка](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/routines/README.md) · [Исходники Amnezia $VERSION](https://github.com/amnezia-vpn/amnezia-client/tree/$VERSION)" \
+          gh release create "routines-$VERSION-r$MOD_REVISION" --target "$GITHUB_SHA" --latest \
+            --title "Amnezia Routines $VERSION r$MOD_REVISION · ARM64" \
+            --notes "После обновления один раз откройте AmneziaVPN для регистрации ярлыков. [Установка и настройка](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/routines/README.md) · [Исходники Amnezia $VERSION](https://github.com/amnezia-vpn/amnezia-client/tree/$VERSION)" \
             Amnezia-Routines-*.apk Amnezia-Routines-*.apk.sha256

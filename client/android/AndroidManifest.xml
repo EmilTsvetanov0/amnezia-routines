@@ -65,14 +65,17 @@
             </intent-filter>
 
             <meta-data
-                android:name="android.app.shortcuts"
-                android:resource="@xml/vpn_shortcuts" />
-
-            <meta-data
                 android:name="android.app.lib_name"
                 android:value="-- %%INSERT_APP_LIB_NAME%% --" />
 
         </activity>
+
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="org.amnezia.vpn.androidx-startup"
+            android:exported="false">
+            <meta-data android:name="org.amnezia.vpn.RoutineShortcuts" android:value="androidx.startup" />
+        </provider>
 
         <activity
             android:name=".RoutineActivity"
@@ -80,7 +83,7 @@
             android:exported="false"
             android:process=":amneziaTileService"
             android:taskAffinity=""
-            android:theme="@style/Translucent" />
+            android:theme="@android:style/Theme.NoDisplay" />
 
         <activity
             android:name=".CameraActivity"

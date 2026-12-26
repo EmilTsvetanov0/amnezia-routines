@@ -24,17 +24,23 @@ classes="$work/classes"
 classpath="$android:$libs/kotlinx-coroutines-core-jvm.jar"
 "$KOTLIN_HOME/bin/kotlinc" -classpath "$classpath" -d "$classes" \
     client/android/protocolApi/src/main/kotlin/ProtocolState.kt \
-    client/android/src/org/amnezia/vpn/RoutineActivity.kt routines/Api.kt routines/Test.kt
+    client/android/src/org/amnezia/vpn/Routine{Activity,Shortcuts}.kt \
+    routines/Api.kt routines/Initializer.kt routines/Test.kt
 java -cp "$classes:$classpath:$libs/kotlin-stdlib.jar" org.amnezia.vpn.TestKt
 
 "$tools/d8" --min-api 30 --lib "$android" --output "$work" \
-    "$classes"/org/amnezia/vpn/RoutineActivity*.class
+    "$classes"/org/amnezia/vpn/Routine*.class
 mv "$work/classes.dex" "$work/app/classes$((${#dex[@]} + 1)).dex"
 cp "$tools/aapt2" "$work/aapt2"
 apktool b "$work/app" -o "$work/mod.apk" --aapt "$work/aapt2"
 "$tools/zipalign" -P 16 -f 4 "$work/mod.apk" "$out"
 "$tools/zipalign" -c -P 16 4 "$out"
-"$tools/aapt2" dump xmltree "$out" --file res/xml/vpn_shortcuts.xml > "$work/shortcuts"
-for action in ON OFF TOGGLE; do
-    grep -F "org.amnezia.vpn.routine.$action" "$work/shortcuts"
+"$tools/aapt2" dump xmltree "$out" --file AndroidManifest.xml > "$work/manifest"
+grep -F 'org.amnezia.vpn.RoutineShortcuts' "$work/manifest"
+if grep -F 'android.app.shortcuts' "$work/manifest"; then
+    exit 1
+fi
+"$tools/aapt2" dump resources "$out" > "$work/resources"
+for key in vpn_on vpn_off vpn_toggle; do
+    grep -F "string/$key" "$work/resources"
 done
